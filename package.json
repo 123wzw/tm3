@@ -1,0 +1,20 @@
+{
+  "name": "geospatial-visualization-system",
+  "version": "1.0.0",
+  "description": "Geospatial visualization system with WebGPU and Fastify",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev:frontend": "npm run dev -w frontend",
+    "dev:backend": "npm run dev -w backend",
+    "build:frontend": "npm run build -w frontend",
+    "build:backend": "npm run build -w backend",
+    "build": "npm run build:frontend && npm run build:backend"
+  },
+  "keywords": ["webgpu", "fastify", "geospatial", "dem", "terrain"],
+  "author": "",
+  "license": "MIT"
+}

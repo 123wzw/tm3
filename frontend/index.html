@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>地理空间可视化系统 - WebGPU</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0a0a0f;
+      color: #fff;
+    }
+
+    #app {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      background: rgba(15, 23, 42, 0.95);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(10px);
+    }
+
+    .header h1 {
+      font-size: 18px;
+      font-weight: 600;
+      background: linear-gradient(135deg, #60a5fa, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .controls {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .btn {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.1);
+      color: white;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    .main-content {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    .viewport {
+      flex: 1;
+      position: relative;
+      background: linear-gradient(180deg, #0f172a 0%, #1e1b4b 100%);
+    }
+
+    #terrainCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #overlayCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .profile-panel {
+      width: 400px;
+      background: rgba(15, 23, 42, 0.95);
+      border-left: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .panel-header h2 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .panel-header p {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.5);
+    }
+
+    .profile-chart-container {
+      flex: 1;
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #profileCanvas {
+      border-radius: 8px;
+      background: #1e293b;
+    }
+
+    .profile-info {
+      padding: 16px 20px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .info-item {
+      background: rgba(255, 255, 255, 0.05);
+      padding: 12px;
+      border-radius: 6px;
+    }
+
+    .info-label {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.5);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .info-value {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .hud {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      background: rgba(15, 23, 42, 0.85);
+      padding: 16px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(10px);
+      font-size: 12px;
+      min-width: 200px;
+    }
+
+    .hud-item {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .hud-label {
+      color: rgba(255, 255, 255, 0.6);
+    }
+
+    .hud-value {
+      color: #60a5fa;
+      font-weight: 500;
+    }
+
+    .instructions {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      background: rgba(15, 23, 42, 0.85);
+      padding: 12px 16px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(10px);
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.6);
+    }
+
+    .instructions kbd {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin: 0 2px;
+      font-family: monospace;
+    }
+
+    .status {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      background: rgba(15, 23, 42, 0.85);
+      padding: 12px 16px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(10px);
+      font-size: 12px;
+    }
+
+    .status-indicator {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 8px;
+    }
+
+    .status-connected {
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+    }
+
+    .status-loading {
+      background: #f59e0b;
+      box-shadow: 0 0 8px #f59e0b;
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="header">
+      <h1>🌍 地理空间可视化系统</h1>
+      <div class="controls">
+        <button id="profileBtn" class="btn btn-secondary">
+          📏 剖面分析
+        </button>
+        <button id="resetBtn" class="btn btn-secondary">
+          🔄 重置视角
+        </button>
+      </div>
+    </div>
+
+    <div class="main-content">
+      <div class="viewport">
+        <canvas id="terrainCanvas"></canvas>
+        <canvas id="overlayCanvas"></canvas>
+
+        <div class="hud">
+          <div class="hud-item">
+            <span class="hud-label">瓦片数量:</span>
+            <span class="hud-value" id="tileCount">0</span>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">当前 LOD:</span>
+            <span class="hud-value" id="currentLOD">0</span>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">相机距离:</span>
+            <span class="hud-value" id="cameraDistance">0m</span>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">FPS:</span>
+            <span class="hud-value" id="fps">60</span>
+          </div>
+        </div>
+
+        <div class="status">
+          <span class="status-indicator status-connected"></span>
+          <span id="statusText">已连接</span>
+        </div>
+
+        <div class="instructions">
+          <kbd>左键拖动</kbd> 旋转 |
+          <kbd>右键拖动</kbd> 平移 |
+          <kbd>滚轮</kbd> 缩放 |
+          <kbd>点击</kbd> 添加剖面点 |
+          <kbd>Enter</kbd> 完成剖面 |
+          <kbd>Esc</kbd> 取消
+        </div>
+      </div>
+
+      <div class="profile-panel" id="profilePanel">
+        <div class="panel-header">
+          <h2>高程剖面</h2>
+          <p>在地图上点击绘制剖面线</p>
+        </div>
+        <div class="profile-chart-container">
+          <canvas id="profileCanvas" width="360" height="240"></canvas>
+        </div>
+        <div class="profile-info">
+          <div class="info-grid">
+            <div class="info-item">
+              <div class="info-label">最小高程</div>
+              <div class="info-value" id="minElevation">-- m</div>
+            </div>
+            <div class="info-item">
+              <div class="info-label">最大高程</div>
+              <div class="info-value" id="maxElevation">-- m</div>
+            </div>
+            <div class="info-item">
+              <div class="info-label">总距离</div>
+              <div class="info-value" id="totalDistance">-- m</div>
+            </div>
+            <div class="info-item">
+              <div class="info-label">采样点数</div>
+              <div class="info-value" id="sampleCount">0</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
